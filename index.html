@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Radio Pro</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>">
+</head>
+<body>
+
+  <!-- ═══════════════════ NAVIGATION ═══════════════════ -->
+  <nav id="main-nav">
+    <div class="nav-brand">
+      <span class="brand-icon">🎙️</span>
+      <span class="brand-text">RADIO <span class="neon">PRO</span></span>
+    </div>
+    <div class="nav-links">
+      <a href="#/" class="nav-link active" data-route="/">Home</a>
+      <a href="#/library" class="nav-link" data-route="/library">Library</a>
+      <a href="#/schedule" class="nav-link" data-route="/schedule">Schedule</a>
+      <a href="#/settings" class="nav-link" data-route="/settings">Settings</a>
+    </div>
+    <button class="nav-toggle" id="nav-toggle" aria-label="Toggle menu">
+      <span></span><span></span><span></span>
+    </button>
+  </nav>
+
+  <!-- ═══════════════════ PAGE SECTIONS ═══════════════════ -->
+  <main id="app-content">
+
+    <!-- ──── HOME / NOW PLAYING ──── -->
+    <section class="page" data-page="/" id="page-home">
+      <div class="hero">
+        <div class="hero-equalizer" id="hero-equalizer">
+          <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+          <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+          <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+          <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+        </div>
+        <div class="hero-content">
+          <div class="now-playing-large">
+            <div class="album-art-large" id="hero-album-art">
+              <div class="album-placeholder-large">🎙️</div>
+            </div>
+            <div class="track-info-large">
+              <p class="np-label">NOW PLAYING</p>
+              <h1 class="track-title-large" id="hero-track-title">No Track Loaded</h1>
+              <p class="track-artist-large" id="hero-track-artist">Add music in Library</p>
+              <p class="track-album-large" id="hero-track-album"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Upcoming Shows -->
+      <div class="section-block">
+        <h2 class="section-title">📡 On Air & Up Next</h2>
+        <div class="on-air-cards" id="on-air-cards">
+          <div class="on-air-card current">
+            <div class="on-air-badge live">LIVE</div>
+            <h3 class="on-air-show-name">No Show Scheduled</h3>
+            <p class="on-air-dj">—</p>
+            <p class="on-air-time">—</p>
+          </div>
+          <div class="on-air-card next">
+            <div class="on-air-badge">UP NEXT</div>
+            <h3 class="on-air-show-name">—</h3>
+            <p class="on-air-dj">—</p>
+            <p class="on-air-time">—</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Tracks -->
+      <div class="section-block">
+        <h2 class="section-title">🎵 Library Quick Access</h2>
+        <div class="quick-tracks" id="quick-tracks">
+          <p class="empty-state">Your library is empty. <a href="#/library">Add tracks</a> to get started.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ──── LIBRARY ──── -->
+    <section class="page" data-page="/library" id="page-library" style="display:none;">
+      <div class="page-header">
+        <h1 class="page-title">📚 Library</h1>
+        <div class="page-actions">
+          <button class="btn btn-neon" id="btn-add-files">+ Add Tracks</button>
+          <input type="file" id="file-input" multiple accept="audio/*" style="display:none;">
+          <button class="btn btn-secondary" id="btn-new-playlist">+ New Playlist</button>
+        </div>
+      </div>
+
+      <!-- View Toggle & Search -->
+      <div class="library-toolbar">
+        <div class="search-box">
+          <input type="text" id="search-input" placeholder="Search tracks..." autocomplete="off">
+        </div>
+        <div class="view-toggle">
+          <button class="view-btn active" data-view="grid" title="Grid view">▦</button>
+          <button class="view-btn" data-view="list" title="List view">☰</button>
+        </div>
+      </div>
+
+      <!-- Tabs: All Tracks / Playlists -->
+      <div class="library-tabs">
+        <button class="tab active" data-tab="tracks">All Tracks <span class="tab-count" id="track-count">0</span></button>
+        <button class="tab" data-tab="playlists">Playlists <span class="tab-count" id="playlist-count">0</span></button>
+      </div>
+
+      <!-- Tracks View -->
+      <div class="library-tab-content active" data-tab-content="tracks">
+        <div class="track-grid" id="track-grid">
+          <p class="empty-state">No tracks yet. Click <strong>+ Add Tracks</strong> to import audio files.</p>
+        </div>
+      </div>
+
+      <!-- Playlists View -->
+      <div class="library-tab-content" data-tab-content="playlists" style="display:none;">
+        <div class="playlist-list" id="playlist-list">
+          <p class="empty-state">No playlists created yet.</p>
+        </div>
+        <!-- Playlist Detail (shown when a playlist is selected) -->
+        <div class="playlist-detail" id="playlist-detail" style="display:none;">
+          <div class="playlist-detail-header">
+            <button class="btn btn-secondary btn-sm" id="btn-back-playlists">← Back</button>
+            <h2 id="playlist-detail-name">Playlist</h2>
+            <div>
+              <button class="btn btn-neon btn-sm" id="btn-playlist-play">▶ Play</button>
+              <button class="btn btn-danger btn-sm" id="btn-delete-playlist">🗑️ Delete</button>
+            </div>
+          </div>
+          <div class="track-list" id="playlist-tracks"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ──── SCHEDULE ──── -->
+    <section class="page" data-page="/schedule" id="page-schedule" style="display:none;">
+      <div class="page-header">
+        <h1 class="page-title">📅 Schedule & Shows</h1>
+        <div class="page-actions">
+          <button class="btn btn-neon" id="btn-add-show">+ Add Show</button>
+        </div>
+      </div>
+
+      <!-- Day Selector -->
+      <div class="day-selector" id="day-selector">
+        <button class="day-btn" data-day="monday">Mon</button>
+        <button class="day-btn" data-day="tuesday">Tue</button>
+        <button class="day-btn" data-day="wednesday">Wed</button>
+        <button class="day-btn" data-day="thursday">Thu</button>
+        <button class="day-btn" data-day="friday">Fri</button>
+        <button class="day-btn" data-day="saturday">Sat</button>
+        <button class="day-btn" data-day="sunday">Sun</button>
+      </div>
+
+      <!-- Schedule Grid -->
+      <div class="schedule-grid" id="schedule-grid">
+        <p class="empty-state">No shows scheduled. Click <strong>+ Add Show</strong> to create one.</p>
+      </div>
+    </section>
+
+    <!-- ──── SETTINGS ──── -->
+    <section class="page" data-page="/settings" id="page-settings" style="display:none;">
+      <div class="page-header">
+        <h1 class="page-title">⚙️ Settings</h1>
+      </div>
+
+      <div class="settings-panel">
+        <div class="setting-group">
+          <h3>🔊 Audio</h3>
+          <div class="setting-row">
+            <label for="setting-volume">Default Volume</label>
+            <input type="range" id="setting-volume" min="0" max="100" value="75">
+            <span class="setting-value" id="setting-volume-val">75%</span>
+          </div>
+          <div class="setting-row">
+            <label for="setting-crossfade">Crossfade Duration</label>
+            <input type="range" id="setting-crossfade" min="0" max="10" value="3">
+            <span class="setting-value" id="setting-crossfade-val">3s</span>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <h3>🎨 Appearance</h3>
+          <div class="setting-row">
+            <label for="setting-accent">Accent Color</label>
+            <input type="color" id="setting-accent" value="#00f0ff">
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <h3>🗄️ Data</h3>
+          <div class="setting-row">
+            <button class="btn btn-danger" id="btn-clear-library">Clear Library</button>
+            <button class="btn btn-danger" id="btn-clear-schedule">Clear Schedule</button>
+            <button class="btn btn-danger" id="btn-reset-all">Reset Everything</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ═══════════════════ PERSISTENT PLAYER BAR ═══════════════════ -->
+  <div id="player-bar" class="player-bar">
+    <!-- Progress bar (full width, above player) -->
+    <div class="progress-container" id="progress-container">
+      <div class="progress-bar" id="progress-bar"></div>
+      <div class="progress-handle" id="progress-handle"></div>
+      <input type="range" class="progress-range" id="progress-range" min="0" max="1000" value="0">
+    </div>
+
+    <div class="player-inner">
+      <!-- Track Info -->
+      <div class="player-track-info">
+        <div class="player-album-art" id="player-album-art">
+          <div class="album-placeholder-sm">🎙️</div>
+        </div>
+        <div class="player-text">
+          <p class="player-title" id="player-title">No Track</p>
+          <p class="player-artist" id="player-artist">—</p>
+        </div>
+      </div>
+
+      <!-- Main Controls -->
+      <div class="player-controls">
+        <button class="ctrl-btn" id="btn-shuffle" title="Shuffle (S)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/>
+          </svg>
+        </button>
+        <button class="ctrl-btn" id="btn-prev" title="Previous (P)">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+            <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
+          </svg>
+        </button>
+        <button class="ctrl-btn ctrl-play" id="btn-play" title="Play/Pause (Space)">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" id="play-icon">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" id="pause-icon" style="display:none;">
+            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+          </svg>
+        </button>
+        <button class="ctrl-btn" id="btn-next" title="Next (N)">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+            <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
+          </svg>
+        </button>
+        <button class="ctrl-btn" id="btn-repeat" title="Repeat (R)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Time & Volume -->
+      <div class="player-right">
+        <span class="time-display">
+          <span id="time-current">0:00</span> / <span id="time-total">0:00</span>
+        </span>
+        <div class="volume-control">
+          <button class="ctrl-btn" id="btn-mute" title="Mute (M)">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" id="volume-icon">
+              <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+            </svg>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" id="mute-icon" style="display:none;">
+              <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+            </svg>
+          </button>
+          <input type="range" class="volume-range" id="volume-range" min="0" max="100" value="75">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════ MODALS ═══════════════════ -->
+  <!-- Add Show Modal -->
+  <div class="modal-overlay" id="modal-show" style="display:none;">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modal-show-title">Add Show</h2>
+        <button class="modal-close" id="modal-show-close">&times;</button>
+      </div>
+      <form id="form-show">
+        <input type="hidden" id="show-id">
+        <div class="form-group">
+          <label for="show-name">Show Name</label>
+          <input type="text" id="show-name" required placeholder="e.g. Morning Mix">
+        </div>
+        <div class="form-group">
+          <label for="show-dj">DJ / Host</label>
+          <input type="text" id="show-dj" required placeholder="e.g. DJ Aurora">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="show-day">Day</label>
+            <select id="show-day" required>
+              <option value="monday">Monday</option>
+              <option value="tuesday">Tuesday</option>
+              <option value="wednesday">Wednesday</option>
+              <option value="thursday">Thursday</option>
+              <option value="friday">Friday</option>
+              <option value="saturday">Saturday</option>
+              <option value="sunday">Sunday</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="show-start">Start Time</label>
+            <input type="time" id="show-start" required>
+          </div>
+          <div class="form-group">
+            <label for="show-end">End Time</label>
+            <input type="time" id="show-end" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="show-genre">Genre / Tag</label>
+          <input type="text" id="show-genre" placeholder="e.g. House, Jazz, Hip-Hop">
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-show">Cancel</button>
+          <button type="submit" class="btn btn-neon">Save Show</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Playlist Name Modal -->
+  <div class="modal-overlay" id="modal-playlist" style="display:none;">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="modal-playlist-title">New Playlist</h2>
+        <button class="modal-close" id="modal-playlist-close">&times;</button>
+      </div>
+      <form id="form-playlist">
+        <input type="hidden" id="playlist-id">
+        <div class="form-group">
+          <label for="playlist-name-input">Playlist Name</label>
+          <input type="text" id="playlist-name-input" required placeholder="e.g. Chill Vibes">
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-playlist">Cancel</button>
+          <button type="submit" class="btn btn-neon">Create</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Track Context Menu -->
+  <div class="context-menu" id="context-menu" style="display:none;">
+    <button class="ctx-item" data-action="play">▶ Play</button>
+    <button class="ctx-item" data-action="queue">+ Add to Queue</button>
+    <hr class="ctx-divider">
+    <button class="ctx-item" data-action="playlist">+ Add to Playlist</button>
+    <hr class="ctx-divider">
+    <button class="ctx-item ctx-danger" data-action="delete">🗑️ Remove</button>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Hidden audio element -->
+  <audio id="audio-engine" preload="auto"></audio>
+
+  <!-- Scripts -->
+  <script src="js/player.js"></script>
+  <script src="js/library.js"></script>
+  <script src="js/schedule.js"></script>
+  <script src="js/metadata.js"></script>
+  <script src="js/app.js"></script>
+
+</body>
+</html>
