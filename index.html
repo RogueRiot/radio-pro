@@ -127,6 +127,7 @@
             <button class="btn btn-secondary btn-sm" id="btn-back-playlists">← Back</button>
             <h2 id="playlist-detail-name">Playlist</h2>
             <div>
+              <button class="btn btn-secondary btn-sm" id="btn-add-silence-playlist">🔇 Add Silence</button>
               <button class="btn btn-neon btn-sm" id="btn-playlist-play">▶ Play</button>
               <button class="btn btn-danger btn-sm" id="btn-delete-playlist">🗑️ Delete</button>
             </div>
@@ -311,21 +312,90 @@
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label for="show-start">Start Time</label>
-            <input type="time" id="show-start" required>
+            <label>Start Time</label>
+            <div class="time-picker" data-for="show-start">
+              <select class="tp-hour" required></select>
+              <span class="tp-sep">:</span>
+              <select class="tp-minute" required></select>
+              <select class="tp-ampm">
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+              </select>
+              <input type="hidden" id="show-start" required>
+            </div>
           </div>
           <div class="form-group">
-            <label for="show-end">End Time</label>
-            <input type="time" id="show-end" required>
+            <label>End Time</label>
+            <div class="time-picker" data-for="show-end">
+              <select class="tp-hour" required></select>
+              <span class="tp-sep">:</span>
+              <select class="tp-minute" required></select>
+              <select class="tp-ampm">
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+              </select>
+              <input type="hidden" id="show-end" required>
+            </div>
           </div>
         </div>
         <div class="form-group">
           <label for="show-genre">Genre / Tag</label>
           <input type="text" id="show-genre" placeholder="e.g. House, Jazz, Hip-Hop">
         </div>
+        <div class="form-group">
+          <label for="show-audio">Audio Track (auto-plays at show time)</label>
+          <select id="show-audio">
+            <option value="">— None —</option>
+          </select>
+          <p class="form-hint" id="show-audio-hint" style="display:none;">
+            <span class="show-audio-now">🎶</span> <span id="show-audio-current"></span>
+            <button type="button" class="btn-text-danger" id="btn-remove-audio" title="Remove audio">✕</button>
+          </p>
+        </div>
+        <div class="form-group">
+          <label for="show-playlist">Playlist (auto-plays at show time)</label>
+          <select id="show-playlist">
+            <option value="">— None —</option>
+          </select>
+          <p class="form-hint" id="show-playlist-hint" style="display:none;">
+            <span class="show-audio-now">📋</span> <span id="show-playlist-current"></span>
+            <button type="button" class="btn-text-danger" id="btn-remove-playlist" title="Remove playlist">✕</button>
+          </p>
+        </div>
         <div class="form-actions">
           <button type="button" class="btn btn-secondary" id="btn-cancel-show">Cancel</button>
           <button type="submit" class="btn btn-neon">Save Show</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Silence Modal -->
+  <div class="modal-overlay" id="modal-silence" style="display:none;">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="modal-silence-title">🔇 Add Silence</h2>
+        <button class="modal-close" id="modal-silence-close">&times;</button>
+      </div>
+      <form id="form-silence">
+        <div class="form-group">
+          <label for="silence-duration">Silence Duration</label>
+          <div class="silence-duration-row">
+            <input type="range" id="silence-duration" min="1" max="600" value="5">
+            <span class="setting-value" id="silence-duration-val">5s</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="silence-count">Number of silence items</label>
+          <div class="silence-duration-row">
+            <input type="range" id="silence-count" min="1" max="20" value="1">
+            <span class="setting-value" id="silence-count-val">1</span>
+          </div>
+        </div>
+        <p class="silence-preview" id="silence-preview">Add 1 × 5s silence item</p>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-silence">Cancel</button>
+          <button type="submit" class="btn btn-neon" id="btn-add-silence">Add Silence</button>
         </div>
       </form>
     </div>

@@ -257,10 +257,48 @@ window.RadioLibrary = (function () {
     emit('playlistsChange', playlists);
   }
 
+  function reorderPlaylist(playlistId, fromIndex, toIndex) {
+    const pl = playlists.find(p => p.id === playlistId);
+    if (!pl) return;
+    const item = pl.trackIds.splice(fromIndex, 1)[0];
+    pl.trackIds.splice(toIndex, 0, item);
+    savePlaylists();
+    emit('playlistsChange', playlists);
+  }
+
   function getPlaylistTracks(playlistId) {
     const pl = playlists.find(p => p.id === playlistId);
     if (!pl) return [];
-    return pl.trackIds.map(id => library.find(t => t.id === id)).filter(Boolean);
+    return pl.trackIds.map(id => {
+      // Silence IDs are virtual - get the track from player, passing the exact ID
+      if (isSilenceId(id)) {
+        return RadioPlayer.createSilenceTrack(getSilenceDuration(id), id);
+      }
+      return library.find(t => t.id === id);
+    }).filter(Boolean);
+  }
+
+  // ──── Silence Item Support ────
+  const SILENCE_PREFIX = 'silence_';
+
+  function isSilenceId(id) {
+    return typeof id === 'string' && id.startsWith(SILENCE_PREFIX);
+  }
+
+  function generateSilenceIds(durationMs, count) {
+    const ids = [];
+    for (let i = 0; i < count; i++) {
+      ids.push(SILENCE_PREFIX + durationMs + (count > 1 ? '_' + i : ''));
+    }
+    return ids;
+  }
+
+  function getSilenceDuration(id) {
+    // ID format: "silence_3000" for single or "silence_3000_0" for multiple
+    const withoutPrefix = id.slice(SILENCE_PREFIX.length);
+    const parts = withoutPrefix.split('_');
+    const ms = parseInt(parts[0], 10);
+    return isNaN(ms) ? 5000 : ms;
   }
 
   // ──── Init ────
@@ -286,7 +324,12 @@ window.RadioLibrary = (function () {
     deletePlaylist,
     addToPlaylist,
     removeFromPlaylist,
+    reorderPlaylist,
     getPlaylistTracks,
+    // Silence item support
+    isSilenceId,
+    generateSilenceIds,
+    getSilenceDuration,
   };
 })();
 

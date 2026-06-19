@@ -1608,6 +1608,212 @@ input, select {
   }
 }
 
+/* ══════════════════════════════════════════════════════
+   SHOW AUDIO ATTACHMENT
+   ══════════════════════════════════════════════════════ */
+
+.show-audio-badge {
+  font-size: 14px;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+
+.show-audio-label {
+  font-size: 12px;
+  color: var(--accent);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 250px;
+}
+
+.show-action-play {
+  background: var(--accent-dim);
+  color: var(--accent) !important;
+}
+
+.show-action-play:hover {
+  background: var(--accent);
+  color: #000 !important;
+}
+
+.form-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.show-audio-now {
+  font-size: 14px;
+}
+
+.btn-text-danger {
+  background: none;
+  border: none;
+  color: var(--danger);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 2px 4px;
+  transition: var(--transition);
+}
+
+.btn-text-danger:hover {
+  color: #ff6688;
+}
+
+/* ══════════════════════════════════════════════════════
+   SILENCE MODAL
+   ══════════════════════════════════════════════════════ */
+
+.silence-duration-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.silence-duration-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.silence-preview {
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-secondary);
+  padding: 8px;
+  background: var(--bg-card);
+  border-radius: var(--radius-sm);
+  margin-top: 4px;
+}
+
+/* Playlist drag & drop */
+.tli-drag-handle {
+  cursor: grab;
+  color: var(--text-muted);
+  font-size: 16px;
+  padding: 0 4px;
+  user-select: none;
+  flex-shrink: 0;
+  width: 20px;
+  text-align: center;
+}
+
+.tli-drag-handle:hover {
+  color: var(--text-primary);
+}
+
+.track-list-item.dragging {
+  opacity: 0.4;
+  outline: 2px dashed var(--accent);
+}
+
+.track-list-item.drag-over {
+  border-top: 2px solid var(--accent);
+  background: var(--accent-dim);
+}
+
+.track-list-item.drag-over.drag-bottom {
+  border-top: none;
+  border-bottom: 2px solid var(--accent);
+}
+
+/* Silence items in playlist */
+.track-list-item.silence-item {
+  border-left: 3px solid var(--text-muted);
+  opacity: 0.85;
+}
+
+.track-list-item.silence-item .tli-art {
+  background: #333;
+  font-size: 18px;
+}
+
+/* Silence badge on show card */
+.show-silence-badge {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 250px;
+}
+
+/* ══════════════════════════════════════════════════════
+   TIME PICKER
+   ══════════════════════════════════════════════════════ */
+
+.time-picker {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  transition: var(--transition);
+}
+
+.time-picker:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 10px var(--accent-dim);
+}
+
+.time-picker select {
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  padding: 4px 2px;
+  cursor: pointer;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+  text-align: center;
+}
+
+.time-picker select option {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+.time-picker .tp-hour {
+  width: 38px;
+}
+
+.time-picker .tp-minute {
+  width: 38px;
+}
+
+.time-picker .tp-ampm {
+  width: 44px;
+  font-size: 14px;
+  font-weight: 700;
+  font-family: var(--font-main);
+  color: var(--accent);
+  letter-spacing: 0.5px;
+}
+
+.time-picker .tp-sep {
+  color: var(--text-muted);
+  font-size: 18px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  padding: 0 2px;
+  user-select: none;
+}
+
+.time-picker:hover {
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
 @media (max-width: 480px) {
   .player-track-info .player-title,
   .player-track-info .player-artist {
@@ -1621,5 +1827,9 @@ input, select {
   .day-btn {
     padding: 6px 12px;
     font-size: 13px;
+  }
+
+  .show-audio-label {
+    max-width: 150px;
   }
 }

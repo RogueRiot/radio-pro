@@ -55,6 +55,31 @@
       renderTrackGrid(); // Update playing highlight
     });
 
+    // Auto-play scheduler events
+    RadioSchedule.on('showAutoPlay', (data) => {
+      const { show } = data;
+      if (show.audioTrackId) {
+        RadioPlayer.play([show.audioTrackId], 0);
+        showToast(`🔴 Auto-playing: ${show.name}`, 'success');
+      } else if (show.playlistId) {
+        const tracks = RadioLibrary.getPlaylistTracks(show.playlistId);
+        if (tracks.length > 0) {
+          RadioPlayer.play(tracks.map(t => t.id), 0);
+          showToast(`🔴 Auto-playing playlist: ${show.name}`, 'success');
+        }
+      }
+    });
+    RadioSchedule.on('showAutoStop', (data) => {
+      RadioPlayer.pause();
+      showToast(`⏹️ Show ended: ${data.show.name}`, 'info');
+    });
+
+    // Start the auto-play scheduler
+    RadioSchedule.startScheduler();
+
+    // Wire up custom time picker events
+    setupTimePickerEvents();
+
     // Initial route
     navigateTo(location.hash.slice(1) || '/');
   });
@@ -160,20 +185,25 @@
     const nextEntry = upcoming.find(u => u.show.id !== currentShow.id);
     const nextShow = nextEntry ? nextEntry.show : null;
 
+    const currentAudioTrack = currentShow.audioTrackId ? RadioLibrary.getTrack(currentShow.audioTrackId) : null;
+    const nextAudioTrack = nextShow && nextShow.audioTrackId ? RadioLibrary.getTrack(nextShow.audioTrackId) : null;
+
     container.innerHTML = `
       <div class="on-air-card current">
         <div class="on-air-badge live">${isLive ? '● LIVE' : 'SCHEDULED'}</div>
-        <h3 class="on-air-show-name">${escHtml(currentShow.name)}</h3>
+        <h3 class="on-air-show-name">${escHtml(currentShow.name)}${currentAudioTrack ? ' <span class="show-audio-badge">🎶</span>' : ''}</h3>
         <p class="on-air-dj">🎤 ${escHtml(currentShow.dj)}</p>
         <p class="on-air-time">${RadioSchedule.formatTime12(currentShow.start)} – ${RadioSchedule.formatTime12(currentShow.end)}</p>
         ${currentShow.genre ? `<span class="show-genre ${RadioSchedule.getGenreClass(currentShow.genre)}">${escHtml(currentShow.genre)}</span>` : ''}
+        ${currentAudioTrack ? `<p class="show-audio-label">🎵 ${escHtml(currentAudioTrack.name)}</p>` : ''}
       </div>
       <div class="on-air-card next">
         <div class="on-air-badge">UP NEXT</div>
-        <h3 class="on-air-show-name">${nextShow ? escHtml(nextShow.name) : '—'}</h3>
+        <h3 class="on-air-show-name">${nextShow ? escHtml(nextShow.name) : '—'}${nextAudioTrack ? ' <span class="show-audio-badge">🎶</span>' : ''}</h3>
         <p class="on-air-dj">${nextShow ? '🎤 ' + escHtml(nextShow.dj) : '—'}</p>
         <p class="on-air-time">${nextShow ? RadioSchedule.formatTime12(nextShow.start) + ' – ' + RadioSchedule.formatTime12(nextShow.end) : '—'}</p>
         ${nextShow && nextShow.genre ? `<span class="show-genre ${RadioSchedule.getGenreClass(nextShow.genre)}">${escHtml(nextShow.genre)}</span>` : ''}
+        ${nextAudioTrack ? `<p class="show-audio-label">🎵 ${escHtml(nextAudioTrack.name)}</p>` : ''}
       </div>`;
   }
 
@@ -385,16 +415,23 @@
 
     container.innerHTML = tracks.map((track, i) => {
       const isCurrent = currentTrack && currentTrack.id === track.id;
+      const isSilence = track.isSilence;
       return `
-      <div class="track-list-item ${isCurrent ? 'playing' : ''}" data-track-id="${track.id}"
-           ondblclick="window._appPlayPlaylist('${playlistId}', ${i})">
+      <div class="track-list-item ${isCurrent ? 'playing' : ''} ${isSilence ? 'silence-item' : ''}" data-track-id="${track.id}" data-index="${i}"
+           draggable="true"
+           ondblclick="window._appPlayPlaylist('${playlistId}', ${i})"
+           ondragstart="window._appDragStart(event, ${i})"
+           ondragover="window._appDragOver(event)"
+           ondrop="window._appDrop(event, '${playlistId}', ${i})"
+           ondragend="window._appDragEnd(event)">
+        <span class="tli-drag-handle" title="Drag to reorder">⠿</span>
         <span class="tli-num">${i + 1}</span>
-        <div class="tli-art" style="${track.art ? '' : 'background:' + (track.gradient || '')}">
-          ${track.art ? `<img src="${track.art}" alt="">` : '🎵'}
+        <div class="tli-art" style="background: ${isSilence ? '#333' : (track.art ? '' : (track.gradient || ''))}">
+          ${track.art ? `<img src="${track.art}" alt="">` : (isSilence ? '🔇' : '🎵')}
         </div>
         <div class="tli-info">
           <p class="tli-title">${escHtml(track.name)}</p>
-          <p class="tli-artist">${escHtml(track.artist || 'Unknown Artist')}</p>
+          <p class="tli-artist">${isSilence ? 'Silence' : escHtml(track.artist || 'Unknown Artist')}</p>
         </div>
         <span class="tli-duration">${track.duration ? RadioPlayer.formatTime(track.duration) : ''}</span>
         <button class="tc-action-btn" onclick="event.stopPropagation(); window._appRemoveFromPlaylist('${playlistId}', '${track.id}')" title="Remove">✕</button>
@@ -430,6 +467,20 @@
         currentPlaylistId = null;
         renderPlaylistList();
         showToast('Playlist deleted', 'info');
+      }
+    }
+    // Add Silence button in playlist detail
+    if (e.target.id === 'btn-add-silence-playlist') {
+      if (currentPlaylistId) {
+        // Reset dialog values
+        document.getElementById('silence-duration').value = 5;
+        document.getElementById('silence-count').value = 1;
+        document.getElementById('silence-duration-val').textContent = '5s';
+        document.getElementById('silence-count-val').textContent = '1';
+        document.getElementById('silence-preview').textContent = 'Add 1 × 5s silence item';
+        document.getElementById('modal-silence').style.display = 'flex';
+      } else {
+        showToast('Open a playlist first', 'info');
       }
     }
   });
@@ -491,6 +542,16 @@
     grid.innerHTML = shows.map(show => {
       const isCurrentShow = RadioSchedule.isCurrentDay(currentScheduleDay) &&
                             currentTime >= show.start && currentTime < show.end;
+      const hasAudio = !!show.audioTrackId;
+      const hasPlaylist = !!show.playlistId;
+      const audioTrack = hasAudio ? RadioLibrary.getTrack(show.audioTrackId) : null;
+      const playlist = hasPlaylist ? RadioLibrary.getPlaylist(show.playlistId) : null;
+      const badges = [];
+      if (hasAudio) badges.push('<span class="show-audio-badge" title="Has attached audio">🎶</span>');
+      if (hasPlaylist) badges.push('<span class="show-audio-badge" title="Has attached playlist">📋</span>');
+      const labels = [];
+      if (hasAudio && audioTrack) labels.push(`<p class="show-audio-label">🎵 ${escHtml(audioTrack.name)}</p>`);
+      if (hasPlaylist && playlist) labels.push(`<p class="show-audio-label">📋 ${escHtml(playlist.name)} (${playlist.trackIds.length} tracks)</p>`);
       return `
       <div class="show-card ${isCurrentShow ? 'current-show' : ''}">
         <div class="show-time">
@@ -499,11 +560,13 @@
           <span class="st-end">${RadioSchedule.formatTime12(show.end)}</span>
         </div>
         <div class="show-info">
-          <p class="show-name">${escHtml(show.name)}</p>
+          <p class="show-name">${escHtml(show.name)} ${badges.join(' ')}</p>
           <p class="show-dj">🎤 ${escHtml(show.dj)}</p>
+          ${labels.join('')}
         </div>
         ${show.genre ? `<span class="show-genre ${RadioSchedule.getGenreClass(show.genre)}">${escHtml(show.genre)}</span>` : ''}
         <div class="show-actions">
+          ${isCurrentShow && (hasAudio || hasPlaylist) ? `<button class="show-action-btn show-action-play" onclick="window._appPlayShowAudio('${show.id}')" title="Play show content">▶</button>` : ''}
           <button class="show-action-btn" onclick="window._appEditShow('${show.id}')" title="Edit">✏️</button>
           <button class="show-action-btn" onclick="window._appDeleteShow('${show.id}')" title="Delete">🗑️</button>
         </div>
@@ -520,6 +583,14 @@
     if (confirm('Delete this show?')) {
       RadioSchedule.deleteShow(id);
       showToast('Show deleted', 'info');
+    }
+  };
+
+  window._appPlayShowAudio = function (showId) {
+    const show = RadioSchedule.getShow(showId);
+    if (show && show.audioTrackId) {
+      RadioPlayer.play([show.audioTrackId], 0);
+      showToast(`▶ Playing: ${show.name}`, 'success');
     }
   };
 
@@ -623,9 +694,54 @@
       if (e.target === e.currentTarget) closeShowModal();
     });
 
+    // Silence modal
+    document.getElementById('modal-silence-close').addEventListener('click', closeSilenceModal);
+    document.getElementById('btn-cancel-silence').addEventListener('click', closeSilenceModal);
+    document.getElementById('modal-silence').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeSilenceModal();
+    });
+
+    // Silence duration slider
+    const silenceDur = document.getElementById('silence-duration');
+    const silenceCount = document.getElementById('silence-count');
+    const silenceDurVal = document.getElementById('silence-duration-val');
+    const silenceCountVal = document.getElementById('silence-count-val');
+    const silencePreview = document.getElementById('silence-preview');
+
+    function updateSilencePreview() {
+      const dur = parseInt(silenceDur.value, 10);
+      const count = parseInt(silenceCount.value, 10);
+      silenceDurVal.textContent = dur + 's';
+      silenceCountVal.textContent = count;
+      const label = dur >= 60 ? (dur / 60).toFixed(1) + 'm' : dur + 's';
+      silencePreview.textContent = `Add ${count} × ${label} silence item${count > 1 ? 's' : ''}`;
+    }
+
+    silenceDur.addEventListener('input', updateSilencePreview);
+    silenceCount.addEventListener('input', updateSilencePreview);
+
+    // Silence form submit
+    document.getElementById('form-silence').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!currentPlaylistId) {
+        showToast('No playlist selected', 'error');
+        closeSilenceModal();
+        return;
+      }
+      const durationMs = parseInt(silenceDur.value, 10) * 1000;
+      const count = parseInt(silenceCount.value, 10);
+      const ids = RadioLibrary.generateSilenceIds(durationMs, count);
+      RadioLibrary.addToPlaylist(currentPlaylistId, ids);
+      renderPlaylistDetail(currentPlaylistId);
+      showToast(`Added ${count} silence item${count > 1 ? 's' : ''}`, 'success');
+      closeSilenceModal();
+    });
+
     document.getElementById('form-show').addEventListener('submit', (e) => {
       e.preventDefault();
       const id = document.getElementById('show-id').value;
+      const audioVal = document.getElementById('show-audio').value;
+      const playlistVal = document.getElementById('show-playlist').value;
       const data = {
         name: document.getElementById('show-name').value.trim(),
         dj: document.getElementById('show-dj').value.trim(),
@@ -633,6 +749,8 @@
         start: document.getElementById('show-start').value,
         end: document.getElementById('show-end').value,
         genre: document.getElementById('show-genre').value.trim(),
+        audioTrackId: audioVal || null,
+        playlistId: playlistVal || null,
       };
 
       if (data.start >= data.end) {
@@ -648,6 +766,50 @@
         showToast('Show added', 'success');
       }
       closeShowModal();
+    });
+
+    // Remove audio button in show form
+    document.getElementById('btn-remove-audio').addEventListener('click', () => {
+      document.getElementById('show-audio').value = '';
+      document.getElementById('show-audio-hint').style.display = 'none';
+    });
+
+    // Update hint when audio selector changes
+    document.getElementById('show-audio').addEventListener('change', (e) => {
+      const hint = document.getElementById('show-audio-hint');
+      const currentSpan = document.getElementById('show-audio-current');
+      const val = e.target.value;
+      if (val) {
+        const track = RadioLibrary.getTrack(val);
+        if (track) {
+          currentSpan.textContent = track.name;
+          hint.style.display = 'flex';
+        }
+      } else {
+        hint.style.display = 'none';
+      }
+    });
+
+    // Remove playlist button
+    document.getElementById('btn-remove-playlist').addEventListener('click', () => {
+      document.getElementById('show-playlist').value = '';
+      document.getElementById('show-playlist-hint').style.display = 'none';
+    });
+
+    // Update hint when playlist selector changes
+    document.getElementById('show-playlist').addEventListener('change', (e) => {
+      const hint = document.getElementById('show-playlist-hint');
+      const currentSpan = document.getElementById('show-playlist-current');
+      const val = e.target.value;
+      if (val) {
+        const pl = RadioLibrary.getPlaylist(val);
+        if (pl) {
+          currentSpan.textContent = pl.name + ' (' + pl.trackIds.length + ' tracks)';
+          hint.style.display = 'flex';
+        }
+      } else {
+        hint.style.display = 'none';
+      }
     });
 
     // Playlist modal
@@ -674,23 +836,98 @@
     });
   }
 
+  function populateAudioTrackSelector(selectedTrackId) {
+    const select = document.getElementById('show-audio');
+    const hint = document.getElementById('show-audio-hint');
+    const currentSpan = document.getElementById('show-audio-current');
+    const lib = RadioLibrary.getLibrary();
+
+    // Build options
+    select.innerHTML = '<option value="">— None —</option>';
+    lib.forEach(track => {
+      const opt = document.createElement('option');
+      opt.value = track.id;
+      opt.textContent = track.name + (track.artist && track.artist !== 'Unknown Artist' ? ' — ' + track.artist : '');
+      if (track.id === selectedTrackId) opt.selected = true;
+      select.appendChild(opt);
+    });
+
+    // Show/hide the current track hint
+    if (selectedTrackId && lib.find(t => t.id === selectedTrackId)) {
+      const track = lib.find(t => t.id === selectedTrackId);
+      currentSpan.textContent = track.name;
+      hint.style.display = 'flex';
+    } else {
+      hint.style.display = 'none';
+    }
+  }
+
+  function populatePlaylistSelector(selectedPlaylistId) {
+    const select = document.getElementById('show-playlist');
+    const hint = document.getElementById('show-playlist-hint');
+    const currentSpan = document.getElementById('show-playlist-current');
+    const playlists = RadioLibrary.getPlaylists();
+
+    // Build options
+    select.innerHTML = '<option value="">— None —</option>';
+    playlists.forEach(pl => {
+      const opt = document.createElement('option');
+      opt.value = pl.id;
+      opt.textContent = pl.name + ' (' + pl.trackIds.length + ' tracks)';
+      if (pl.id === selectedPlaylistId) opt.selected = true;
+      select.appendChild(opt);
+    });
+
+    // Show/hide the hint
+    if (selectedPlaylistId) {
+      const pl = playlists.find(p => p.id === selectedPlaylistId);
+      if (pl) {
+        currentSpan.textContent = pl.name + ' (' + pl.trackIds.length + ' tracks)';
+        hint.style.display = 'flex';
+      } else {
+        hint.style.display = 'none';
+      }
+    } else {
+      hint.style.display = 'none';
+    }
+  }
+
   function openShowModal(show) {
     const modal = document.getElementById('modal-show');
     const form = document.getElementById('form-show');
     document.getElementById('modal-show-title').textContent = show ? 'Edit Show' : 'Add Show';
+    initTimePickers();
+
+    // Populate playlist selector (do this before setting values)
+    populatePlaylistSelector(show ? show.playlistId || null : null);
 
     if (show) {
       document.getElementById('show-id').value = show.id;
       document.getElementById('show-name').value = show.name;
       document.getElementById('show-dj').value = show.dj;
       document.getElementById('show-day').value = show.day;
-      document.getElementById('show-start').value = show.start;
-      document.getElementById('show-end').value = show.end;
+      setTimePickerValue('show-start', show.start);
+      setTimePickerValue('show-end', show.end);
       document.getElementById('show-genre').value = show.genre || '';
+      populateAudioTrackSelector(show.audioTrackId || null);
     } else {
       form.reset();
       document.getElementById('show-id').value = '';
       document.getElementById('show-day').value = currentScheduleDay || 'monday';
+      populateAudioTrackSelector(null);
+      // Reset playlist hint
+      document.getElementById('show-playlist').value = '';
+      document.getElementById('show-playlist-hint').style.display = 'none';
+      // Set sensible defaults (rounded to nearest half hour)
+      const now = new Date();
+      const minutes = now.getHours() * 60 + now.getMinutes();
+      const rounded = Math.ceil(minutes / 30) * 30;
+      const h = Math.floor(rounded / 60) % 24;
+      const m = rounded % 60;
+      const startStr = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+      const endStr = String((h + 1) % 24).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+      setTimePickerValue('show-start', startStr);
+      setTimePickerValue('show-end', endStr);
     }
 
     modal.style.display = 'flex';
@@ -698,6 +935,77 @@
 
   function closeShowModal() {
     document.getElementById('modal-show').style.display = 'none';
+  }
+
+  // ──── Custom Time Picker ────
+
+  function initTimePickers() {
+    // Only populate if not already initialized
+    document.querySelectorAll('.time-picker').forEach(picker => {
+      const hourSelect = picker.querySelector('.tp-hour');
+      if (hourSelect.options.length === 0) {
+        // Populate hours (1-12)
+        for (let i = 1; i <= 12; i++) {
+          const opt = document.createElement('option');
+          opt.value = String(i);
+          opt.textContent = String(i).padStart(2, '0');
+          hourSelect.appendChild(opt);
+        }
+        // Populate minutes (00–59, step 1)
+        const minuteSelect = picker.querySelector('.tp-minute');
+        for (let m = 0; m <= 59; m++) {
+          const opt = document.createElement('option');
+          opt.value = String(m).padStart(2, '0');
+          opt.textContent = String(m).padStart(2, '0');
+          minuteSelect.appendChild(opt);
+        }
+      }
+    });
+  }
+
+  function time24to12(time24) {
+    const [h, m] = time24.split(':').map(Number);
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 || 12;
+    return { hour: String(h12), minute: String(m).padStart(2, '0'), ampm };
+  }
+
+  function time12to24(hour12, minute, ampm) {
+    let h = parseInt(hour12, 10);
+    if (ampm === 'PM' && h !== 12) h += 12;
+    if (ampm === 'AM' && h === 12) h = 0;
+    return String(h).padStart(2, '0') + ':' + minute;
+  }
+
+  function setTimePickerValue(inputId, time24) {
+    const picker = document.querySelector(`.time-picker[data-for="${inputId}"]`);
+    if (!picker || !time24) return;
+    const { hour, minute, ampm } = time24to12(time24);
+    picker.querySelector('.tp-hour').value = hour;
+    picker.querySelector('.tp-minute').value = minute;
+    picker.querySelector('.tp-ampm').value = ampm;
+    // Update hidden input
+    const hidden = document.getElementById(inputId);
+    if (hidden) hidden.value = time24;
+  }
+
+  function setupTimePickerEvents() {
+    document.querySelectorAll('.time-picker').forEach(picker => {
+      const selects = picker.querySelectorAll('select');
+      selects.forEach(sel => {
+        sel.addEventListener('change', () => {
+          const hiddenId = picker.getAttribute('data-for');
+          const hidden = document.getElementById(hiddenId);
+          if (!hidden) return;
+          const hour = picker.querySelector('.tp-hour').value;
+          const minute = picker.querySelector('.tp-minute').value;
+          const ampm = picker.querySelector('.tp-ampm').value;
+          if (hour && minute && ampm) {
+            hidden.value = time12to24(hour, minute, ampm);
+          }
+        });
+      });
+    });
   }
 
   function openPlaylistModal(playlist) {
@@ -717,6 +1025,10 @@
 
   function closePlaylistModal() {
     document.getElementById('modal-playlist').style.display = 'none';
+  }
+
+  function closeSilenceModal() {
+    document.getElementById('modal-silence').style.display = 'none';
   }
 
   // ═══════════════════════════════════════════════════
@@ -794,6 +1106,45 @@
 
     menu.style.left = x + 'px';
     menu.style.top = y + 'px';
+  };
+
+  // ──── Playlist Drag & Drop Reorder ────
+  let _dragFromIndex = -1;
+
+  window._appDragStart = function (event, index) {
+    _dragFromIndex = index;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', String(index));
+    event.target.classList.add('dragging');
+  };
+
+  window._appDragOver = function (event) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    // Highlight drop target
+    const items = document.querySelectorAll('#playlist-tracks .track-list-item');
+    items.forEach(el => el.classList.remove('drag-over'));
+    event.currentTarget.classList.add('drag-over');
+  };
+
+  window._appDrop = function (event, playlistId, toIndex) {
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.classList.remove('drag-over');
+    const fromIndex = _dragFromIndex;
+    if (fromIndex >= 0 && fromIndex !== toIndex && currentPlaylistId) {
+      RadioLibrary.reorderPlaylist(currentPlaylistId, fromIndex, toIndex);
+      renderPlaylistDetail(currentPlaylistId);
+    }
+    _dragFromIndex = -1;
+  };
+
+  window._appDragEnd = function (event) {
+    event.target.classList.remove('dragging');
+    document.querySelectorAll('#playlist-tracks .track-list-item').forEach(el => {
+      el.classList.remove('drag-over');
+    });
+    _dragFromIndex = -1;
   };
 
   // ═══════════════════════════════════════════════════

@@ -14,7 +14,7 @@ window.RadioSchedule = (function () {
   };
 
   // ──── Callbacks ────
-  const listeners = { scheduleChange: [] };
+  const listeners = { scheduleChange: [], showAutoPlay: [], showAutoStop: [] };
 
   function on(event, fn) {
     if (listeners[event]) listeners[event].push(fn);
@@ -65,6 +65,8 @@ window.RadioSchedule = (function () {
       start: data.start,
       end: data.end,
       genre: data.genre || 'Other',
+      audioTrackId: data.audioTrackId || null,
+      playlistId: data.playlistId || null,
       createdAt: new Date().toISOString(),
     };
     shows.push(show);
@@ -155,6 +157,91 @@ window.RadioSchedule = (function () {
     return result;
   }
 
+  // ──── Audio Attachment ────
+  function setShowAudio(showId, trackId) {
+    const show = getShow(showId);
+    if (show) {
+      show.audioTrackId = trackId || null;
+      save();
+      emit('scheduleChange', shows);
+    }
+  }
+
+  function removeShowAudio(showId) {
+    setShowAudio(showId, null);
+  }
+
+  function getShowAudioTrackId(showId) {
+    const show = getShow(showId);
+    return show ? show.audioTrackId : null;
+  }
+
+  // ──── Auto-Play Scheduler ────
+  let schedulerInterval = null;
+  let currentlyAutoPlayingShowId = null;
+
+  function startScheduler() {
+    if (schedulerInterval) return;
+    // Check every 15 seconds for show start/end
+    schedulerInterval = setInterval(checkScheduleForAutoPlay, 15000);
+    // Also do an immediate check
+    checkScheduleForAutoPlay();
+  }
+
+  function stopScheduler() {
+    if (schedulerInterval) {
+      clearInterval(schedulerInterval);
+      schedulerInterval = null;
+    }
+  }
+
+  function checkScheduleForAutoPlay() {
+    const now = new Date();
+    const dayIndex = (now.getDay() + 6) % 7;
+    const today = DAYS[dayIndex];
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+    const currentTime = now.getHours().toString().padStart(2, '0') + ':' +
+                        now.getMinutes().toString().padStart(2, '0');
+
+    const todayShows = getShowsForDay(today);
+
+    for (const show of todayShows) {
+      const hasContent = show.audioTrackId || show.playlistId;
+      if (!hasContent) continue;
+
+      const [startH, startM] = show.start.split(':').map(Number);
+      const [endH, endM] = show.end.split(':').map(Number);
+      const startMinutes = startH * 60 + startM;
+      const endMinutes = endH * 60 + endM;
+
+      // Show is starting now (within the last 60 seconds window)
+      if (currentMinutes === startMinutes && currentlyAutoPlayingShowId !== show.id) {
+        currentlyAutoPlayingShowId = show.id;
+        emit('showAutoPlay', { show });
+        return;
+      }
+
+      // Show has ended
+      if (currentMinutes === endMinutes && currentlyAutoPlayingShowId === show.id) {
+        currentlyAutoPlayingShowId = null;
+        emit('showAutoStop', { show });
+        return;
+      }
+    }
+
+    // If no show with content is currently live, clear the auto-play state
+    if (currentlyAutoPlayingShowId) {
+      const liveShow = todayShows.find(s =>
+        s.id === currentlyAutoPlayingShowId &&
+        (s.audioTrackId || s.playlistId) &&
+        currentTime >= s.start && currentTime < s.end
+      );
+      if (!liveShow) {
+        currentlyAutoPlayingShowId = null;
+      }
+    }
+  }
+
   // ──── Genre Helper ────
   function getGenreClass(genre) {
     if (!genre) return 'genre-other';
@@ -206,5 +293,10 @@ window.RadioSchedule = (function () {
     formatTime12,
     isCurrentDay,
     DAYS,
+    setShowAudio,
+    removeShowAudio,
+    getShowAudioTrackId,
+    startScheduler,
+    stopScheduler,
   };
 })();

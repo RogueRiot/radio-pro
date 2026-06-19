@@ -17,6 +17,7 @@ window.RadioPlayer = (function () {
   };
 
   let audio = null;
+  let silenceTimer = null;
   let shuffleOrder = [];
   let shufflePos = -1;
 
@@ -40,8 +41,40 @@ window.RadioPlayer = (function () {
     (listeners[event] || []).forEach(fn => fn(data));
   }
 
+  // ──── Silence Item Support ────
+  const SILENCE_PREFIX = 'silence_';
+
+  function isSilenceId(id) {
+    return typeof id === 'string' && id.startsWith(SILENCE_PREFIX);
+  }
+
+  function getSilenceDuration(id) {
+    // ID format: "silence_3000" for 3 seconds
+    const ms = parseInt(id.slice(SILENCE_PREFIX.length), 10);
+    return isNaN(ms) ? 5000 : ms; // default 5s
+  }
+
+  function createSilenceTrack(durationMs, customId) {
+    const seconds = (durationMs / 1000).toFixed(1);
+    return {
+      id: customId || (SILENCE_PREFIX + durationMs),
+      name: `🔇 Silence (${seconds}s)`,
+      artist: 'Silence',
+      album: 'Silence',
+      duration: durationMs / 1000,
+      art: null,
+      gradient: 'linear-gradient(135deg, #333, #222)',
+      isSilence: true,
+      silenceDuration: durationMs,
+    };
+  }
+
   // ──── Helpers ────
   function getTrack(id) {
+    // Check if it's a silence item first
+    if (isSilenceId(id)) {
+      return createSilenceTrack(getSilenceDuration(id));
+    }
     const lib = RadioLibrary.getLibrary();
     return lib.find(t => t.id === id);
   }
@@ -82,9 +115,60 @@ window.RadioPlayer = (function () {
     shufflePos = 0;
   }
 
+  // ──── Silence Timer ────
+  function clearSilenceTimer() {
+    if (silenceTimer) {
+      clearTimeout(silenceTimer);
+      silenceTimer = null;
+    }
+  }
+
+  function startSilenceTimer(durationMs) {
+    clearSilenceTimer();
+    silenceTimer = setTimeout(() => {
+      silenceTimer = null;
+      // Silence finished, auto-advance
+      next();
+    }, durationMs);
+    // Emit time updates during silence for UI feedback
+    emitSilenceTimeUpdates(durationMs);
+  }
+
+  let silenceUpdateInterval = null;
+
+  function emitSilenceTimeUpdates(durationMs) {
+    if (silenceUpdateInterval) {
+      clearInterval(silenceUpdateInterval);
+      silenceUpdateInterval = null;
+    }
+    const startTime = Date.now();
+    silenceUpdateInterval = setInterval(() => {
+      if (!state.isPlaying || !silenceTimer) {
+        clearInterval(silenceUpdateInterval);
+        silenceUpdateInterval = null;
+        return;
+      }
+      const elapsed = Date.now() - startTime;
+      const remaining = Math.max(0, durationMs - elapsed);
+      const current = elapsed / 1000;
+      const total = durationMs / 1000;
+      emit('timeUpdate', { current, duration: total });
+    }, 200);
+  }
+
+  function stopSilenceUpdates() {
+    if (silenceUpdateInterval) {
+      clearInterval(silenceUpdateInterval);
+      silenceUpdateInterval = null;
+    }
+  }
+
   // ──── Playback Controls ────
   function play(trackIds, startIndex) {
     if (!audio) return;
+
+    clearSilenceTimer();
+    stopSilenceUpdates();
 
     if (trackIds) {
       state.queue = [...trackIds];
@@ -94,9 +178,24 @@ window.RadioPlayer = (function () {
 
     if (state.queue.length === 0) return;
 
+    state.queueIndex = Math.max(0, Math.min(state.queueIndex, state.queue.length - 1));
+    playCurrent();
+  }
+
+  function playCurrent() {
     const trackId = state.queue[state.queueIndex];
     const track = getTrack(trackId);
     if (!track) return;
+
+    // Handle silence tracks
+    if (track.isSilence) {
+      state.isPlaying = true;
+      emit('playStateChange', true);
+      emit('trackChange', { track, index: state.queueIndex, queue: state.queue });
+      updateMediaSession(track);
+      startSilenceTimer(track.silenceDuration);
+      return;
+    }
 
     const url = createObjectURL(track);
     if (!url) return;
@@ -115,6 +214,19 @@ window.RadioPlayer = (function () {
 
   function resume() {
     if (!audio) return;
+
+    // If currently on a silence track, just restart silence timer
+    const trackId = state.queue[state.queueIndex];
+    if (trackId && isSilenceId(trackId)) {
+      const track = getTrack(trackId);
+      if (track) {
+        state.isPlaying = true;
+        emit('playStateChange', true);
+        startSilenceTimer(track.silenceDuration);
+      }
+      return;
+    }
+
     audio.play().then(() => {
       state.isPlaying = true;
       emit('playStateChange', true);
@@ -122,6 +234,8 @@ window.RadioPlayer = (function () {
   }
 
   function pause() {
+    clearSilenceTimer();
+    stopSilenceUpdates();
     if (!audio) return;
     audio.pause();
     state.isPlaying = false;
@@ -147,7 +261,20 @@ window.RadioPlayer = (function () {
   function next() {
     if (state.queue.length === 0) return;
 
+    clearSilenceTimer();
+    stopSilenceUpdates();
+
     if (state.repeat === 'one') {
+      if (isSilenceId(state.queue[state.queueIndex])) {
+        // For silence, restart silence timer
+        const track = getTrack(state.queue[state.queueIndex]);
+        if (track) {
+          state.isPlaying = true;
+          emit('playStateChange', true);
+          startSilenceTimer(track.silenceDuration);
+        }
+        return;
+      }
       audio.currentTime = 0;
       audio.play();
       return;
@@ -180,25 +307,14 @@ window.RadioPlayer = (function () {
       }
     }
 
-    const trackId = state.queue[state.queueIndex];
-    const track = getTrack(trackId);
-    if (!track) return;
-
-    const url = createObjectURL(track);
-    if (!url) return;
-
-    audio.src = url;
-    audio.load();
-    audio.play().then(() => {
-      state.isPlaying = true;
-      emit('playStateChange', true);
-      emit('trackChange', { track, index: state.queueIndex, queue: state.queue });
-      updateMediaSession(track);
-    }).catch(() => {});
+    playCurrent();
   }
 
   function prev() {
     if (state.queue.length === 0) return;
+
+    clearSilenceTimer();
+    stopSilenceUpdates();
 
     // If past 3 seconds, restart track
     if (audio.currentTime > 3) {
@@ -215,21 +331,7 @@ window.RadioPlayer = (function () {
       if (state.queueIndex < 0) state.queueIndex = 0;
     }
 
-    const trackId = state.queue[state.queueIndex];
-    const track = getTrack(trackId);
-    if (!track) return;
-
-    const url = createObjectURL(track);
-    if (!url) return;
-
-    audio.src = url;
-    audio.load();
-    audio.play().then(() => {
-      state.isPlaying = true;
-      emit('playStateChange', true);
-      emit('trackChange', { track, index: state.queueIndex, queue: state.queue });
-      updateMediaSession(track);
-    }).catch(() => {});
+    playCurrent();
   }
 
   function seek(percent) {
@@ -289,6 +391,8 @@ window.RadioPlayer = (function () {
   }
 
   function clearQueue() {
+    clearSilenceTimer();
+    stopSilenceUpdates();
     state.queue = [];
     state.queueIndex = -1;
     pause();
@@ -534,5 +638,9 @@ window.RadioPlayer = (function () {
     getState: () => ({ ...state }),
     updateControlStates,
     formatTime,
+    // Silence support
+    isSilenceId,
+    getSilenceDuration,
+    createSilenceTrack,
   };
 })();
